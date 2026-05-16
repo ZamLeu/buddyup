@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_database/firebase_database.dart';
 import 'login_screen.dart';
@@ -11,7 +11,7 @@ class ProfileScreen extends StatelessWidget {
     final user = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
-      appBar: AppBar(title: const Text("My Profile")),
+      appBar: AppBar(title: const Text('My Profile')),
       body: FutureBuilder(
         future: FirebaseDatabase.instance.ref().child('users').child(user!.uid).get(),
         builder: (context, snapshot) {
@@ -22,72 +22,63 @@ class ProfileScreen extends StatelessWidget {
           final userData = snapshot.data?.value as Map?;
 
           return Padding(
-            padding: const EdgeInsets.all(24.0),
+            padding: const EdgeInsets.all(20),
             child: Column(
               children: [
-                const SizedBox(height: 20),
-                const CircleAvatar(
-                  radius: 50,
-                  backgroundColor: Colors.blueAccent,
-                  child: Icon(Icons.person, size: 50, color: Colors.white),
-                ),
-                const SizedBox(height: 20),
-                Text(
-                  userData?['name'] ?? "Student Name",
-                  style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-                ),
-                Text(
-                  user.email ?? "email@usas.edu.my",
-                  style: const TextStyle(color: Colors.grey),
-                ),
-                const Spacer(),
-                // Button Logout yang "Solid"
-                SizedBox(
-                  width: double.infinity,
-                  height: 50,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.redAccent,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    onPressed: () {
-                    // Tunjukkan popup pengesahan
-                    showDialog(
-                      context: context,
-                      builder: (BuildContext context) {
-                        return AlertDialog(
-                          title: const Text("Logout"),
-                          content: const Text("Are you sure you want to log out from BuddyUp?"),
-                          actions: [
-                            TextButton(
-                              onPressed: () => Navigator.pop(context), // Tutup dialog sahaja
-                              child: const Text("Cancel"),
-                            ),
-                            TextButton(
-                              onPressed: () async {
-                                await FirebaseAuth.instance.signOut();
-                                if (context.mounted) {
-                                  // Tutup dialog dan terus reset ke Login Screen
-                                  Navigator.pushAndRemoveUntil(
-                                    context,
-                                    MaterialPageRoute(builder: (context) => const LoginScreen()),
-                                    (route) => false,
-                                  );
-                                }
-                              },
-                              child: const Text("Logout", style: TextStyle(color: Colors.red)),
-                            ),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [Color(0xFF1E88E5), Color(0xFF26A69A)]),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    children: [
+                      const CircleAvatar(radius: 30, backgroundColor: Colors.white24, child: Icon(Icons.person, color: Colors.white, size: 32)),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(userData?['name'] ?? 'Student Name', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 20)),
+                            const SizedBox(height: 2),
+                            Text(user.email ?? '', style: const TextStyle(color: Colors.white70)),
                           ],
-                        );
-                      },
-                    );
-                  },
-                    icon: const Icon(Icons.logout),
-                    label: const Text("Logout from BuddyUp", style: TextStyle(fontSize: 16)),
+                        ),
+                      )
+                    ],
                   ),
                 ),
-                const SizedBox(height: 20),
+                const Spacer(),
+                ElevatedButton.icon(
+                  style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+                  onPressed: () {
+                    showDialog(
+                      context: context,
+                      builder: (dialogContext) => AlertDialog(
+                        title: const Text('Logout'),
+                        content: const Text('Are you sure you want to log out from BuddyUp?'),
+                        actions: [
+                          TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cancel')),
+                          TextButton(
+                            onPressed: () async {
+                              await FirebaseAuth.instance.signOut();
+                              if (context.mounted) {
+                                Navigator.pushAndRemoveUntil(
+                                  context,
+                                  MaterialPageRoute(builder: (_) => const LoginScreen()),
+                                  (route) => false,
+                                );
+                              }
+                            },
+                            child: const Text('Logout', style: TextStyle(color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                  icon: const Icon(Icons.logout_rounded, color: Colors.white),
+                  label: const Text('Logout from BuddyUp', style: TextStyle(color: Colors.white)),
+                ),
               ],
             ),
           );
@@ -96,3 +87,4 @@ class ProfileScreen extends StatelessWidget {
     );
   }
 }
+

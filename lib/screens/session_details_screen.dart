@@ -215,6 +215,7 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
       'timerRunning': true,
       'timerPhase': 'focus',
       'phaseStartAt': ServerValue.timestamp,
+      'pausedRemainingSec': 0,
     });
   }
 
@@ -294,6 +295,7 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
       'timerPhase': 'focus',
       'phaseStartAt': 0,
       'timerRunning': false,
+      'pausedRemainingSec': 0,
       'completedFocusSessions': 0,
       'status': 'open',
     });
@@ -323,7 +325,7 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
             ),
             ElevatedButton(
               style: isDestructive
-                  ? ElevatedButton.styleFrom(backgroundColor: Colors.red)
+                  ? ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white)
                   : null,
               onPressed: () => Navigator.pop(dialogContext, true),
               child: Text(confirmText),
@@ -345,10 +347,36 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
     );
     if (!confirmed) return;
 
+    final DataSnapshot snap = await _sessionRef.get();
+    if (snap.value == null) return;
+    final Map<String, dynamic> data = Map<String, dynamic>.from(snap.value as Map);
+
+    final String phase = data['timerPhase'] ?? 'focus';
+    final int phaseDuration = phase == 'focus'
+        ? (data['focusDurationSec'] ?? 1500)
+        : (data['breakDurationSec'] ?? 300);
+    final int phaseStartAt = data['phaseStartAt'] ?? 0;
+    final int pausedRemainingSec = data['pausedRemainingSec'] ?? 0;
+
     if (currentlyRunning) {
-      await _sessionRef.update({'timerRunning': false});
+      final int remaining = _remainingSeconds(
+        timerRunning: true,
+        phaseStartAt: phaseStartAt,
+        phaseDuration: phaseDuration,
+      );
+      await _sessionRef.update({
+        'timerRunning': false,
+        'pausedRemainingSec': remaining,
+      });
     } else {
-      await _sessionRef.update({'timerRunning': true, 'phaseStartAt': ServerValue.timestamp});
+      final int remaining = pausedRemainingSec > 0 ? pausedRemainingSec : phaseDuration;
+      final int nowMs = DateTime.now().millisecondsSinceEpoch;
+      final int resumedPhaseStartAt = nowMs - ((phaseDuration - remaining) * 1000);
+      await _sessionRef.update({
+        'timerRunning': true,
+        'phaseStartAt': resumedPhaseStartAt,
+        'pausedRemainingSec': 0,
+      });
     }
   }
 
@@ -365,6 +393,7 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
       'timerRunning': false,
       'timerPhase': 'focus',
       'phaseStartAt': 0,
+      'pausedRemainingSec': 0,
       'completedFocusSessions': 0,
       'status': 'open',
     });
@@ -382,6 +411,7 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
         'timerPhase': isFocus ? 'break' : 'focus',
         'phaseStartAt': ServerValue.timestamp,
         'timerRunning': true,
+        'pausedRemainingSec': 0,
         'completedFocusSessions': isFocus ? completed + 1 : completed,
       });
     } finally {
@@ -399,8 +429,13 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
     required bool timerRunning,
     required int phaseStartAt,
     required int phaseDuration,
+    int pausedRemainingSec = 0,
   }) {
-    if (!timerRunning || phaseStartAt <= 0) return phaseDuration;
+    if (!timerRunning) {
+      if (pausedRemainingSec > 0) return pausedRemainingSec.clamp(0, phaseDuration);
+      return phaseDuration;
+    }
+    if (phaseStartAt <= 0) return phaseDuration;
 
     final int now = DateTime.now().millisecondsSinceEpoch;
     final int elapsedSec = ((now - phaseStartAt) / 1000).floor();
@@ -443,7 +478,7 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
     final currentUser = FirebaseAuth.instance.currentUser;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Session Details')),
+      appBar: AppBar(title: const Text('Session Details', style: TextStyle(fontWeight: FontWeight.w700))),
       body: StreamBuilder<DatabaseEvent>(
         stream: _sessionRef.onValue,
         builder: (context, snapshot) {
@@ -477,6 +512,7 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
           final int phaseStartAt = data['phaseStartAt'] ?? 0;
           final int focusDurationSec = data['focusDurationSec'] ?? 1500;
           final int breakDurationSec = data['breakDurationSec'] ?? 300;
+          final int pausedRemainingSec = data['pausedRemainingSec'] ?? 0;
           final int completedFocusSessions = data['completedFocusSessions'] ?? 0;
           final int phaseDuration = phase == 'focus' ? focusDurationSec : breakDurationSec;
 
@@ -492,44 +528,89 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
                 Text('Hosted by: $hostName', style: const TextStyle(fontSize: 16)),
                 Text('Availability: $currentMembers / $maxMembers students'),
                 const SizedBox(height: 14),
-                const Text('Participants', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                FutureBuilder<Map<String, String>>(
-                  future: _loadParticipantNames(
-                    participantIds: participants.keys.cast<String>().toList()..sort(),
-                    hostId: hostId,
-                    hostName: hostName,
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.blueGrey.shade100),
                   ),
-                  builder: (context, namesSnap) {
-                    final List<String> participantIds = participants.keys.cast<String>().toList()..sort();
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.groups_rounded, size: 18, color: Color(0xFF1E88E5)),
+                          const SizedBox(width: 6),
+                          const Text('Participants', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                          const Spacer(),
+                          Text('${participants.length} members', style: TextStyle(color: Colors.blueGrey.shade600)),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      FutureBuilder<Map<String, String>>(
+                        future: _loadParticipantNames(
+                          participantIds: participants.keys.cast<String>().toList()..sort(),
+                          hostId: hostId,
+                          hostName: hostName,
+                        ),
+                        builder: (context, namesSnap) {
+                          final List<String> participantIds = participants.keys.cast<String>().toList()..sort();
 
-                    if (participantIds.isEmpty) {
-                      return const Text('No participants yet.');
-                    }
+                          if (participantIds.isEmpty) {
+                            return const Text('No participants yet.');
+                          }
 
-                    final Map<String, String> names = namesSnap.data ?? <String, String>{};
-                    return Column(
-                      children: participantIds.map((participantId) {
-                        final String displayName = names[participantId] ?? 'User';
-                        final bool isParticipantHost = participantId == hostId;
+                          final Map<String, String> names = namesSnap.data ?? <String, String>{};
+                          return Column(
+                            children: participantIds.map((participantId) {
+                              final String displayName = names[participantId] ?? 'User';
+                              final bool isParticipantHost = participantId == hostId;
 
-                        return ListTile(
-                          dense: true,
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(Icons.person_outline),
-                          title: Text(displayName),
-                          subtitle: Text(isParticipantHost ? 'Host' : 'Member'),
-                          trailing: isHost && !isParticipantHost
-                              ? IconButton(
-                                  icon: const Icon(Icons.person_remove, color: Colors.red),
-                                  tooltip: 'Remove user',
-                                  onPressed: () => _removeParticipant(userId: participantId, hostId: hostId),
-                                )
-                              : null,
-                        );
-                      }).toList(),
-                    );
-                  },
+                              return Container(
+                                margin: const EdgeInsets.only(top: 8),
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                decoration: BoxDecoration(
+                                  color: Colors.blueGrey.shade50,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Row(
+                                  children: [
+                                    CircleAvatar(
+                                      radius: 16,
+                                      backgroundColor: const Color(0xFF1E88E5).withValues(alpha: 0.12),
+                                      child: Icon(
+                                        isParticipantHost ? Icons.workspace_premium_rounded : Icons.person_outline_rounded,
+                                        color: const Color(0xFF1E88E5),
+                                        size: 18,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(displayName, style: const TextStyle(fontWeight: FontWeight.w600)),
+                                          Text(isParticipantHost ? 'Host' : 'Member', style: TextStyle(color: Colors.blueGrey.shade600, fontSize: 12)),
+                                        ],
+                                      ),
+                                    ),
+                                    if (isHost && !isParticipantHost)
+                                      IconButton(
+                                        icon: const Icon(Icons.person_remove, color: Colors.red),
+                                        tooltip: 'Remove user',
+                                        onPressed: () => _removeParticipant(userId: participantId, hostId: hostId),
+                                      ),
+                                  ],
+                                ),
+                              );
+                            }).toList(),
+                          );
+                        },
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 24),
                 Card(
@@ -555,6 +636,7 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
                               timerRunning: timerRunning,
                               phaseStartAt: phaseStartAt,
                               phaseDuration: phaseDuration,
+                              pausedRemainingSec: pausedRemainingSec,
                             );
 
                             if (remaining == 0 && timerRunning) {
@@ -575,37 +657,50 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
                     ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(height: 16),
                 if (isHost && !timerRunning && phaseStartAt == 0)
                   Row(
                     children: [
                       Expanded(
-                        child: ElevatedButton(
+                        child: ElevatedButton.icon(
                           onPressed: _startPomodoro,
-                          style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-                          child: const Text('Start Study Session'),
+                          icon: const Icon(Icons.play_circle_fill_rounded),
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 52),
+                            elevation: 2,
+                            shadowColor: const Color(0xFF1E88E5).withValues(alpha: 0.35),
+                          ),
+                          label: const Text('Start Study Session'),
                         ),
                       ),
                       const SizedBox(width: 12),
-                      OutlinedButton(
-                        onPressed: () => _editPomodoroSettings(
-                          currentFocusSec: focusDurationSec,
-                          currentBreakSec: breakDurationSec,
-                          timerRunning: timerRunning,
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => _editPomodoroSettings(
+                            currentFocusSec: focusDurationSec,
+                            currentBreakSec: breakDurationSec,
+                            timerRunning: timerRunning,
+                          ),
+                          style: OutlinedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
+                          child: const Text('Edit Timer'),
                         ),
-                        style: OutlinedButton.styleFrom(minimumSize: const Size(120, 50)),
-                        child: const Text('Edit Timer'),
                       ),
                     ],
                   ),
+                if (isHost && !timerRunning && phaseStartAt == 0) const SizedBox(height: 12),
                 if (isHost && phaseStartAt > 0) ...[
                   Row(
                     children: [
                       Expanded(
-                        child: ElevatedButton(
+                        child: ElevatedButton.icon(
                           onPressed: () => _togglePause(timerRunning),
-                          style: ElevatedButton.styleFrom(minimumSize: const Size(double.infinity, 50)),
-                          child: Text(timerRunning ? 'Pause Timer' : 'Resume Timer'),
+                          icon: Icon(timerRunning ? Icons.pause_circle_filled_rounded : Icons.play_circle_fill_rounded),
+                          style: ElevatedButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 52),
+                            elevation: 2,
+                            shadowColor: const Color(0xFF1E88E5).withValues(alpha: 0.35),
+                          ),
+                          label: Text(timerRunning ? 'Pause Timer' : 'Resume Timer'),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -631,21 +726,34 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
                   const SizedBox(height: 12),
                 ],
                 if (isHost)
-                  ElevatedButton(
+                  ElevatedButton.icon(
                     onPressed: () => _endSession(context),
-                    style: ElevatedButton.styleFrom(backgroundColor: Colors.red, minimumSize: const Size(double.infinity, 50)),
-                    child: const Text('End Session (Host)', style: TextStyle(color: Colors.white)),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.red,
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size(double.infinity, 52),
+                      elevation: 2,
+                      shadowColor: Colors.red.withValues(alpha: 0.35),
+                    ),
+                    icon: const Icon(Icons.power_settings_new_rounded),
+                    label: const Text('End Session (Host)', style: TextStyle(color: Colors.white)),
                   )
                 else
                   Column(
                     children: [
-                      ElevatedButton(
+                      ElevatedButton.icon(
                         onPressed: (isJoined || isRemovedByHost) ? null : (isFull ? null : () => _joinSession(context)),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: (isFull || isJoined || isRemovedByHost) ? Colors.grey : Colors.blue,
-                          minimumSize: const Size(double.infinity, 50),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(double.infinity, 52),
+                          elevation: 2,
+                          shadowColor: const Color(0xFF1E88E5).withValues(alpha: 0.35),
                         ),
-                        child: Text(
+                        icon: Icon(
+                          isRemovedByHost ? Icons.block_rounded : (isJoined ? Icons.check_circle_rounded : Icons.group_add_rounded),
+                        ),
+                        label: Text(
                           isRemovedByHost
                               ? 'Removed By Host'
                               : (isJoined ? 'Already Joined' : (isFull ? 'Session Full' : 'Join Now')),
@@ -682,4 +790,5 @@ class _SessionDetailsScreenState extends State<SessionDetailsScreen> {
     if (context.mounted) Navigator.pop(context);
   }
 }
+
 
