@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "595232792166",
+    "firebase_url": "https://buddyup-e2b36-default-rtdb.asia-southeast1.firebasedatabase.app",
+    "project_id": "buddyup-e2b36",
+    "storage_bucket": "buddyup-e2b36.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:595232792166:android:3659b51d72f510726197a7",
+        "android_client_info": {
+          "package_name": "com.example.buddyup"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDJJQSnqhugtHnmVydf8zOakED7ChgcpSY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
