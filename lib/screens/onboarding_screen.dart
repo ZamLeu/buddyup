@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'login_screen.dart';
 
 class OnboardingScreen extends StatefulWidget {
@@ -15,13 +15,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final List<Map<String, dynamic>> _onboardingData = [
     {
       'title': 'Find Smart Partners',
-      'desc': 'Discover classmates for your topic in seconds and stay motivated together.',
+      'desc':
+          'Discover classmates for your topic in seconds and stay motivated together.',
       'icon': Icons.travel_explore_rounded,
       'color': const Color(0xFF1E88E5),
     },
     {
       'title': 'Meet At Real Spots',
-      'desc': 'Share campus meeting points clearly so everyone arrives on time.',
+      'desc':
+          'Share campus meeting points clearly so everyone arrives on time.',
       'icon': Icons.place_rounded,
       'color': const Color(0xFF26A69A),
     },
@@ -46,26 +48,58 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 itemCount: _onboardingData.length,
                 itemBuilder: (_, index) {
                   final data = _onboardingData[index];
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Container(
-                          width: 132,
-                          height: 132,
-                          decoration: BoxDecoration(
-                            color: (data['color'] as Color).withValues(alpha: 0.12),
-                            shape: BoxShape.circle,
-                          ),
-                          child: Icon(data['icon'] as IconData, size: 64, color: data['color'] as Color),
+                  return LayoutBuilder(
+                    builder: (context, constraints) {
+                      return SingleChildScrollView(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 24,
+                          vertical: 20,
                         ),
-                        const SizedBox(height: 28),
-                        Text(data['title'] as String, textAlign: TextAlign.center, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800)),
-                        const SizedBox(height: 12),
-                        Text(data['desc'] as String, textAlign: TextAlign.center, style: TextStyle(color: Colors.blueGrey.shade700, height: 1.5)),
-                      ],
-                    ),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: constraints.maxHeight - 40,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Container(
+                                width: 132,
+                                height: 132,
+                                decoration: BoxDecoration(
+                                  color: (data['color'] as Color).withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Icon(
+                                  data['icon'] as IconData,
+                                  size: 64,
+                                  color: data['color'] as Color,
+                                ),
+                              ),
+                              const SizedBox(height: 28),
+                              Text(
+                                data['title'] as String,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                data['desc'] as String,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.blueGrey.shade700,
+                                  height: 1.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
                   );
                 },
               ),
@@ -81,7 +115,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   height: 10,
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(20),
-                    color: _currentIndex == index ? const Color(0xFF1E88E5) : Colors.blueGrey.shade200,
+                    color: _currentIndex == index
+                        ? const Color(0xFF1E88E5)
+                        : Colors.blueGrey.shade200,
                   ),
                 ),
               ),
@@ -91,13 +127,27 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               child: ElevatedButton.icon(
                 onPressed: () {
                   if (_currentIndex == _onboardingData.length - 1) {
-                    Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    );
                   } else {
-                    _controller.nextPage(duration: const Duration(milliseconds: 300), curve: Curves.easeInOut);
+                    _controller.nextPage(
+                      duration: const Duration(milliseconds: 300),
+                      curve: Curves.easeInOut,
+                    );
                   }
                 },
-                icon: Icon(_currentIndex == _onboardingData.length - 1 ? Icons.rocket_launch_rounded : Icons.arrow_forward_rounded),
-                label: Text(_currentIndex == _onboardingData.length - 1 ? 'Start Studying' : 'Continue'),
+                icon: Icon(
+                  _currentIndex == _onboardingData.length - 1
+                      ? Icons.rocket_launch_rounded
+                      : Icons.arrow_forward_rounded,
+                ),
+                label: Text(
+                  _currentIndex == _onboardingData.length - 1
+                      ? 'Start Studying'
+                      : 'Continue',
+                ),
               ),
             ),
           ],
@@ -106,4 +156,3 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     );
   }
 }
-
